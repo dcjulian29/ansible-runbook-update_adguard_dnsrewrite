@@ -7,8 +7,10 @@
 
   handlers:
     - name: Restart AdGuard
-      ansible.builtin.command: "docker restart {{ adguard_name }}"
+      ansible.builtin.command: "docker restart {{ item }}"
       changed_when: true
+      with_items:
+        - "{{ adguard_name }}"
 
   tasks:
     - name: Read current AdGuard configuration
@@ -23,14 +25,14 @@
     - name: Modify AdGuard DNS rewrites
       ansible.builtin.set_fact:
         modified_rewrites:
-          dns:
-            rewrites: "{{ adguard_dns_rewrites | sort(attribute='domain') }}"
+          filtering:
+            rewrites: >-
+              {{ adguard_dns_rewrites | sort(attribute='domain')
+                 | map('combine', {'enabled': true}) | list }}
 
     - name: Update AdGuard dns rewrites
       ansible.builtin.set_fact:
         modified_config: "{{ current_config | combine(modified_rewrites, recursive=true) }}"
-      with_dict: "{{ current_config }}"
-      when: item.key == 'dns'
 
     - name: Update AdGuard is configured
       ansible.builtin.copy:
